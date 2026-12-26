@@ -1,6 +1,6 @@
 # Kontur for KOMPAS-3D
 
-[Русский](../README.md) · [Download the release candidate](https://github.com/Vzdornik/kontur-cad/releases/tag/v1.0.0-rc.1) · [MIT](../LICENSE)
+[Русский](../README.md) · [Download the release candidate](https://github.com/Vzdornik/kontur-cad/releases/tag/v1.0.0-rc.2) · [MIT](../LICENSE)
 
 Kontur is a JavaScript library for engineers and AI agents working with KOMPAS-3D through [KompasMCP](https://github.com/SergeySklyarov/Kompas3D-MCP). It builds editable parts and assemblies, changes dimensions, checks mates and verifies exported STEP geometry independently with Python and CadQuery.
 
@@ -8,17 +8,19 @@ Kontur is a JavaScript library for engineers and AI agents working with KOMPAS-3
 
 ## Try it
 
-Extract the release ZIP to a short local path. From the repository root, run `node --test tests/kit.test.mjs` with Node.js 24. These four tests cover integrity, the API surface, a mock server and the example specification. They do not require CAD.
+Extract the release ZIP to a short local path. From the repository root, run `node --test tests/kit.test.mjs` with Node.js 24. These seven tests cover integrity, the API surface, a mock server and the example specification. They do not require CAD.
 
-For the full installation, use Windows x64, KOMPAS-3D v24 Home with COM API5 registered, [KompasMCP 0.21.1](https://github.com/SergeySklyarov/Kompas3D-MCP/releases/tag/v0.21.1), .NET Runtime 10, Node.js 24 x64 and Python 3.12 x64 with pip and venv. Install them separately. Run in PowerShell with a fresh project directory.
+For the full installation, use Windows x64, KOMPAS-3D v24 Home with COM API5 registered, .NET Runtime 10, Node.js 24 x64 and Python 3.12 x64 with pip and venv. Install them separately. Run in PowerShell with a fresh project directory.
 
 ~~~powershell
-.\kit\install.ps1 -Download
+.\kit\install.ps1 -Download -DownloadMcp
 .\kit\doctor.ps1
 node .\kit\new-project.mjs ..\kontur-demo
 Set-Location ..\kontur-demo
 node check.mjs
 ~~~
+
+The installer downloads [KompasMCP 0.24.0](https://github.com/SergeySklyarov/Kompas3D-MCP/releases/tag/v0.24.0) and its manifest, checks both SHA-256 hashes and configures a private server in `kit/.mcp-0.24.0`. No global MCP registration is required. Look for `localMcp: true`, 149 schemas and 7 assemblies in the diagnostics. Keep the installation in place. The server stores test documents and logs in that directory.
 
 The installer creates a virtual environment and checks pinned package hashes. Omit `-Download` if you have the full pip cache. The check creates a STEP plate with two through holes and rejects an expected hole position that is off by 1 mm. This does not start CAD.
 

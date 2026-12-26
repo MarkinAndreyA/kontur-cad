@@ -1,3 +1,4 @@
+import {compatible,versionError} from './kompas/compat.mjs'
 // Public entry for 0.4.0. No automatic COM/session acquisition.
 import {fileURLToPath} from 'node:url'
 import {join,resolve} from 'node:path'
@@ -30,7 +31,7 @@ export function checkPlate(folder){
 export async function client(invoke,applicationId){
   if(typeof invoke!=='function'||!applicationId)throw Error('Нужны адаптер MCP и application_id своего сеанса')
   const r=guard(await invoke('kompas_capabilities',{}))
-  if(r.contract_version!=='1.0'||r.result?.server_version!=='0.21.1')
-    throw Error('Для «Контура» 0.4.0 проверены MCP 0.21.1 и контракт 1.0')
+  if(!compatible(r))
+    throw Error(versionError)
   return filtered(invoke,applicationId)
 }

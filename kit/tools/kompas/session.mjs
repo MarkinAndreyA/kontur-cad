@@ -1,4 +1,4 @@
-// КОМПАС MCP 0.21.1. Клиент владеет сеансом, путь указывает на расходную копию.
+// КОМПАС MCP. Клиент владеет сеансом, путь указывает на расходную копию.
 // invoke(name, args) -> CallToolResult. При отказе остановиться и сверить состояние.
 const reads = /^(get_|list_|read_|measure$)/
 const direct = new Set(['open_document','get_context','close_document'])

@@ -1,3 +1,4 @@
+import {compatible,versionError} from './compat.mjs'
 // 0.5.0 | API for an owned, new single-body part. Millimetres, XY, material along +Z.
 import {randomUUID} from 'node:crypto'
 import {guard} from './client03.mjs'
@@ -37,7 +38,7 @@ export function checkLayout(origin,length,width,centers,diameter){
 async function checkSession(invoke){
   const direct=async(op,args)=>guard(await invoke('kompas_'+op,args))
   const caps=await direct('capabilities',{})
-  requireThat(caps.contract_version==='1.0' && caps.result.server_version==='0.21.1','Нужен MCP 0.21.1')
+  requireThat(compatible(caps),versionError)
   const s=(await direct('session_status',{})).result
   requireThat(s.this_host.owns_session && !s.operations_needing_reconciliation && !s.this_host.document_state_unknown,'Требуется собственный сеанс')
 }

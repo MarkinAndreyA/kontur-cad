@@ -1,3 +1,4 @@
+import {compatible} from './kompas/compat.mjs'
 export * from './kontur96.mjs'
 export const version='0.98.0'
 import {newPart,ownedPart,inspectOnce,guard} from './kontur96.mjs'
@@ -47,7 +48,7 @@ export function partSession(invoke){
         check(v.host_pid===host,'HOST_CHANGED')
       }
       if(name==='kompas_capabilities'){
-        check(r.contract_version==='1.0'&&v.server_version==='0.21.1','MCP_VERSION')
+        check(compatible(r),'MCP_VERSION')
         // Legacy methods only consume contract_version and server_version.
         // Never replay session state, writable roots, diagnostics or tools.
         if(!r.warnings?.length)versionCheck={structuredContent:{status:r.status,

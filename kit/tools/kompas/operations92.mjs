@@ -1,3 +1,4 @@
+import {compatible,versionError} from './compat.mjs'
 // 0.92.0. All CAD paths take the same checked adapter. Never acquire a session or retry.
 import {randomUUID,createHash} from 'node:crypto'
 import fs from 'node:fs'
@@ -41,7 +42,7 @@ function channel(invoke,warnings=[]){
       row.revision_after=r.revision_after??null
       if(r.warnings?.length)row.warnings=r.warnings
       for(const message of r.warnings??[])warnings.push({tool,message})
-      if(tool==='kompas_capabilities')check(r.contract_version==='1.0'&&r.result.server_version==='0.21.1','Требуется MCP 0.21.1 / 1.0')
+      if(tool==='kompas_capabilities')check(compatible(r),versionError)
       if(write){
         check(!r.operation_id||r.operation_id===fields.operation_id,'Неверный идентификатор ответа')
         if(fields.document_id && r.document_id)check(fields.document_id===r.document_id,'Сменился документ')

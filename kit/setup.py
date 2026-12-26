@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '1.0.0-rc.1'
+VERSION = '1.0.0-rc.2'
 ENV = ROOT/'.venv'
 PY = ENV/'Scripts/python.exe'
 FLAGS = ['-I', '-B', '-X', 'utf8']
@@ -61,6 +61,7 @@ def cad():
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument('--download-mcp', action='store_true')
     parser.add_argument('action', choices=['install', 'doctor'])
     src = parser.add_mutually_exclusive_group()
     src.add_argument('--wheels', type=Path)
@@ -79,6 +80,9 @@ def main():
     if not args.offline:
         home, info = cad()
         report.update(info)
+        if args.download_mcp:
+            require(args.action == 'install', 'Use install.ps1 -DownloadMcp')
+            run(sys.executable, *FLAGS, ROOT/'mcp_setup.py')
         report.update(json.loads(run('node', ROOT/'probe.mjs', 'host')))
     if args.action == 'install':
         was_here = ENV.exists()

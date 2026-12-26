@@ -1,3 +1,4 @@
+import {compatible,versionError,supported} from './compat.mjs'
 // Read-only reconciliation. No retries, resets, or ownership transfers.
 import {randomUUID,createHash} from 'node:crypto'
 import fs from 'node:fs'
@@ -45,7 +46,7 @@ export function checkedTransport(invoke,warnings=[]){
     try{
       const raw=await invoke(name,args)
       const r=guard(raw)
-      if(tool==='kompas_capabilities')ensure(r.contract_version==='1.0','Нужен контракт MCP 1.0')
+      if(tool==='kompas_capabilities')ensure(compatible(r),versionError)
       for(const message of r.warnings??[])warnings.push({tool,message})
       return r
     }catch(error){
@@ -111,7 +112,7 @@ async function preflight(direct){
   ensure(s.this_host.owns_session && !s.operations_needing_reconciliation &&
          !s.this_host.document_state_unknown,'Нужен собственный сеанс с известным состоянием')
   const caps=await direct('capabilities')
-  ensure(caps.server_version==='0.21.1','Нужен MCP 0.21.1')
+  ensure(supported(caps.server_version),versionError)
   return caps
 }
 

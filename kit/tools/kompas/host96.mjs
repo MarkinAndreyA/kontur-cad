@@ -1,5 +1,7 @@
+import {compatible,supported} from './compat.mjs'
 // Explicit, private stdio host. No attachment to existing CAD and no forced takeover.
 import fs from 'node:fs'
+import {fileURLToPath} from 'node:url'
 import {join,isAbsolute} from 'node:path'
 import {homedir} from 'node:os'
 import {randomUUID} from 'node:crypto'
@@ -19,16 +21,18 @@ function absolute(path){
 }
 
 export function hostPaths(options={}){
-  const home=absolute(options.home??process.env.KONTUR_MCP_HOME??join(homedir(),'AppData/Local/KompasMCP'))
-  const host=absolute(options.host??process.env.KONTUR_MCP_HOST??join(home,'current/KompasMcp.Host.exe'))
-  const config=absolute(options.config??process.env.KONTUR_MCP_CONFIG??join(home,'config/kompas-mcp.json'))
+  const local=fileURLToPath(new URL('../../.mcp-0.24.0',import.meta.url))
+  const bundled=options.home==null && fs.existsSync(local)
+  const home=absolute(bundled?local:options.home??process.env.KONTUR_MCP_HOME??join(homedir(),'AppData/Local/KompasMCP'))
+  const host=absolute(options.host??(bundled?undefined:process.env.KONTUR_MCP_HOST)??join(home,'current/KompasMcp.Host.exe'))
+  const config=absolute(options.config??(bundled?undefined:process.env.KONTUR_MCP_CONFIG)??join(home,'config/kompas-mcp.json'))
   const cfg=read(config)
   ensure(fs.statSync(host).isFile()&&cfg.writable_roots?.length&&cfg.export_roots?.length,'HOST_CONFIG')
   const roots=cfg.writable_roots.map(absolute),exports=cfg.export_roots.map(absolute)
   ensure([...roots,...exports].every(p=>fs.statSync(p).isDirectory()),'MCP_ROOT')
-  const folder=allowedRoot(absolute(options.folder??process.env.KONTUR_SANDBOX??roots[0]),roots)
+  const folder=allowedRoot(absolute(options.folder??(bundled?undefined:process.env.KONTUR_SANDBOX)??roots[0]),roots)
   ensure(fs.statSync(folder).isDirectory(),'NOT_DIRECTORY')
-  return {host,config,folder,roots,exports}
+  return {host,config,folder,roots,exports,bundled}
 }
 
 // One outstanding request. A late reply cannot be consumed by the next request.
@@ -118,8 +122,9 @@ export async function openHost(options={}){
   }
   try{
     const init=await rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},
-      clientInfo:{name:'kontur',version:'0.96.0'}})
-    ensure(init.serverInfo?.version==='0.21.1','MCP_VERSION')
+      clientInfo:{name:'kontur',version:'1.0.0-rc.2'}})
+    const serverVersion=init.serverInfo?.version
+    ensure(supported(serverVersion)&&(!paths.bundled||serverVersion==='0.24.0'),'MCP_VERSION')
     child.stdin.write(JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized',params:{}})+'\n')
     const invoke=async(name,args={})=>{
       try{return await rpc('tools/call',{name,arguments:args})}
@@ -129,7 +134,7 @@ export async function openHost(options={}){
           document_id:fields?.document_id??null,expected_revision:fields?.expected_revision??null})
       }
     }
-    return {invoke,close,stopped:rpc.stopped,paths,pid:child.pid}
+    return {invoke,close,stopped:rpc.stopped,paths,pid:child.pid,serverVersion}
   }catch(e){await close();throw e}
 }
 
@@ -144,10 +149,10 @@ export async function runOwned(host,task,available=freeCAD){
   const clear=s=>s.host_pid===pid&&s.operations_needing_reconciliation===0&&
     s.this_host.document_state_unknown===false&&s.this_host.active_calls===0&&!s.this_host.releasing
   const first=await status()
-  ensure(clear(first)&&first.can_acquire===true&&first.session_state==='released'&&
+  ensure(clear(first)&&first.can_acquire===true&&['free','released'].includes(first.session_state)&&
     first.this_host.owns_session===false,'SESSION_BUSY')
   const caps=await call('capabilities')
-  ensure(caps.contract_version==='1.0'&&caps.result.server_version==='0.21.1'&&caps.result.host_pid===pid,'MCP_VERSION')
+  ensure(compatible(caps)&&caps.result.server_version===host.serverVersion&&caps.result.host_pid===pid,'MCP_VERSION')
   allowedRoot(paths.folder,caps.result.writable_roots)
   ensure(available(),'CAD_BUSY')
   const owner=(await call('acquire_session')).result
@@ -158,7 +163,7 @@ export async function runOwned(host,task,available=freeCAD){
     ensure(clear(s)&&s.this_host.owns_session&&s.this_host.generation===owner.generation,'OWNERSHIP_LOST')
   }
   let app,result,error
-  const proof={host:pid,owned:false,launched:false,exited:false,released:false}
+  const proof={host:pid,mcp:host.serverVersion,initialState:first.session_state,owned:false,launched:false,exited:false,released:false}
   try{
     await own()
     proof.owned=true
