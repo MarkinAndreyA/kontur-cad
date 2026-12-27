@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Контур · Инженерный инспектор</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:26px 4%;max-width:1380px;background:#f4f6f7;color:#152f3d;font:15px/1.5 "Segoe UI",sans-serif}
+header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #cbd6da;padding-bottom:14px;letter-spacing:1.6px;font-size:13px;font-weight:650}
+h1{font-size:clamp(23px,3vw,34px);line-height:1.18;margin:24px 0 6px;overflow-wrap:anywhere}
+h2{font-size:19px;margin:0}p{margin:6px 0}small,footer,.muted{color:#4d6571;font-size:14px}
+section,article,.scroll{background:white;border:1px solid #d5dfe2;border-radius:12px;overflow:hidden}
+.grid{display:grid;grid-template-columns: minmax(0,1.3fr) minmax(0,1fr);margin:22px 0 26px;gap:18px}
+section,article{padding:18px 22px;overflow-wrap:anywhere}
+.pass{color:#076948;background:#e2f5eb}.fail{color:#a12722;background:#ffe9e6}.unverified{color:#854904;background:#fff2d6}
+.tag{border-radius:5px;padding:4px 10px;display:inline-block;font-size:14px;font-weight:650;white-space:nowrap}
+#status{font-size:19px;padding:7px 16px}
+#findings{max-height:230px;overflow:auto}#findings>div{border-top:1px solid #dce5e8;margin-top:12px;padding-top:12px}
+#findings .tag{font-size:12px;margin-right:8px}#findings p{font-size:14px}
+svg{display:block;width:100%;height:220px;background:linear-gradient(#c0d0da40 1px,transparent 1px),linear-gradient(90deg,#c0d0da40 1px,transparent 1px),#f7fafb;background-size:20px 20px;margin:14px 0 8px}
+.legend{display:flex;justify-content:center;gap:22px;color:#49626f;font-size:13px}
+.legend span:before{content:"";display:inline-block;width:25px;border-top:2px solid #153f50;vertical-align:middle;margin-right:6px}
+.legend span+span:before{border-top:2px dashed #c66512}
+nav{justify-content:flex-start;gap:7px;margin:12px 0}
+button,select{cursor:pointer;border:1px solid #bacbd1;border-radius:7px;background:white;padding:7px 12px;color:#213e4d;font:inherit}
+button[aria-pressed=true]{background:#173e4f;color:white;border-color:#173e4f}button:hover{border-color:#173e4f}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}
+th{font-weight:600;background:#e6edef;color:#385463;white-space:nowrap}td,th{padding:11px 14px;vertical-align:top}
+td{font-variant-numeric:tabular-nums;border-top:1px solid #e6edef;max-width:245px;overflow-wrap:anywhere}
+td small{display:block;font-size:13px}tr[data-status=fail] td:first-child{box-shadow:inset 4px 0 #cb4e41}
+tr[data-status=unverified] td:first-child{box-shadow:inset 4px 0 #d39335}
+footer{padding:16px 0;overflow-wrap:anywhere}code{font-size:13px}summary{cursor:pointer}details{margin-top:8px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}section,article{padding:14px}td,th{min-width:118px}#findings{max-height:none}svg{height:175px}}
+@media print{body{padding:0}nav{display:none}.scroll,#findings{overflow:visible;max-height:none}td,th{padding:4px;font-size:10px}tr[hidden]{display:table-row}tr{break-inside:avoid}.grid{display:block}}
+</style></head>
+<body>
+<header><span>КОНТУР &nbsp; / &nbsp; ИНЖЕНЕРНЫЙ ИНСПЕКТОР</span><span id="ver"></span></header>
+<div class="line"><div><h1 id="file"></h1><p class="muted" id="card"></p></div><b id="status"></b></div>
+<div class="grid">
+<section><div class="line"><h2>Сечение XY</h2><select aria-label="Плоскость сечения" id="planes"></select></div>
+<svg role="img" aria-label="Наложение контуров карты и модели"></svg>
+<div class="legend"><span>Модель</span><span>По карте</span></div></section>
+<article><h2 id="summary"></h2><div id="findings"></div></article>
+</div>
+<h2>Протокол измерений</h2><nav aria-label="Фильтр по результату"></nav>
+<div class="scroll"><table><thead><tr><th>Место / параметр</th><th>По карте</th><th>Измерено</th><th>Отклонение</th><th>Допуск ±</th><th>Вывод</th></tr></thead><tbody></tbody></table></div>
+<footer><p>Отклонение равно измерению минус номинал. Допуск действует на каждую координату. Значения округлены для показа.</p>
+<p id="source"></p><p id="warning"></p><details><summary>Версии и контрольные суммы</summary><code id="meta"></code></details></footer>
+<script type="application/json" id="payload">__DATA__</script>
+<script>
+"use strict";
+const $=s=>document.querySelector(s), d=JSON.parse($("#payload").textContent);
+const names={pass:"Прошло",fail:"Нарушено",unverified:"Не проверено"};
+function add(p,tag,text,cls=""){const el=document.createElement(tag);el.className=cls;el.textContent=text;p.append(el);return el}
+function fmt(v){
+ if(v==null)return "—";
+ if(typeof v==="number")return v!==0&&Math.abs(v)<1e-6?v.toExponential(2):v.toLocaleString("ru-RU",{maximumFractionDigits:6});
+ if(Array.isArray(v))return v.length?v.map(fmt).join(" / "):"∅";
+ if(typeof v==="object")return JSON.stringify(v);
+ return ({through:"Сквозное",min:"Со стороны −Z",max:"Со стороны +Z"})[v]||v;
+}
+$("#ver").textContent="STEP   /   "+d.version;
+$("#file").textContent=d.model.name;$("#card").textContent=d.spec.name;
+$("#status").className="tag "+d.status;$("#status").textContent=names[d.status];
+$("#summary").textContent=d.counts.fail?"Нарушено требований · "+d.counts.fail:d.counts.unverified?"Нужны дополнительные данные":"Все требования карты выполнены";
+const sorted=["fail","unverified","pass"].flatMap(k=>d.checks.filter(r=>r.status===k));
+for(const r of sorted){
+ const tr=add($("tbody"),"tr","");tr.dataset.status=r.status;
+ const desc=add(tr,"td",r.location);add(desc,"small",r.feature+(r.unit?" · "+r.unit:""));
+ for(const v of [r.expected,r.actual,r.delta,r.tolerance])add(tr,"td",fmt(v));
+ const end=add(tr,"td","");add(end,"span",names[r.status],"tag "+r.status);
+ if(r.reason)add(end,"small",r.reason);
+ if(r.status!=="pass"){
+  const item=add($("#findings"),"div","");
+  add(item,"span",names[r.status],"tag "+r.status);add(item,"b",r.location+" · "+r.feature);
+  add(item,"p",r.reason||("По карте "+fmt(r.expected)+" → "+fmt(r.actual)+" "+r.unit+(r.tolerance!=null?"  (±"+fmt(r.tolerance)+")":"")));
+ }
+}
+if(d.status==="pass")add($("#findings"),"p","Проверено требований — "+d.checks.length+". Заключение действует только в пределах этой карты.");
+for(const key of ["all","fail","unverified","pass"]){
+ const all=key==="all",n=all?d.checks.length:d.counts[key];
+ if(!n)continue;
+ const b=add($("nav"),"button",(all?"Все":names[key])+" · "+n);
+ b.setAttribute("aria-pressed",String(all));
+ b.onclick=()=>{for(const t of document.querySelectorAll("nav button"))t.setAttribute("aria-pressed",String(t===b));
+ for(const tr of document.querySelectorAll("tbody tr"))tr.hidden=!all&&tr.dataset.status!==key};
+}
+const planes=$("#planes"), svg=$("svg");
+function draw(){
+ svg.replaceChildren();
+ const pair=d.sections[Number(planes.value)],boxes=[];
+ for(const a of [pair.actual,pair.expected]){
+  boxes.push(...a.rectangles);
+  for(const [x,y,t] of a.circles)boxes.push([x-t/2,y-t/2,x+t/2,y+t/2]);
+ }
+ const xs=boxes.flatMap(b=>[b[0],b[2]]),ys=boxes.flatMap(b=>[b[1],b[3]]);
+ const x=Math.min(...xs),y=Math.max(...ys),w=Math.max(...xs)-x,h=y-Math.min(...ys),pad=Math.max(w,h)*.07;
+ svg.setAttribute("viewBox",[x-pad,-y-pad,w+2*pad,h+2*pad].join(" "));
+ for(const [a,plan] of [[pair.actual,false],[pair.expected,true]]){
+  function outline(tag,attr){
+   const el=document.createElementNS(svg.namespaceURI,tag);
+   for(const [k,v] of Object.entries(attr))el.setAttribute(k,v);
+   el.setAttribute("stroke",plan?"#c66512":"#153f50");el.setAttribute("stroke-width",plan?1.8:3);
+   el.setAttribute("vector-effect","non-scaling-stroke");el.setAttribute("fill","none");
+   if(plan)el.setAttribute("stroke-dasharray","6 5");svg.append(el);
+  }
+  for(const [a0,b,c,e] of a.rectangles)outline("rect",{x:a0,y:-e,width:c-a0,height:e-b});
+  for(const [cx,cy,t] of a.circles)outline("circle",{cx,cy:-cy,r:t/2});
+ }
+}
+if(d.sections.length){
+ d.sections.forEach((s,i)=>add(planes,"option","Z = "+fmt(s.actual.z)+" мм").value=i);
+ planes.onchange=draw;draw();
+}else{$("section").replaceChildren();add($("section"),"p","Нет подтверждённых сечений. Причины указаны в протоколе.")}
+$("#source").textContent=d.source||"Материал по документам не подтверждён.";
+if(Object.keys(d.model.style_issues||{}).length)$("#warning").textContent="Замечания к оформлению STEP · "+JSON.stringify(d.model.style_issues);
+$("#meta").style.whiteSpace="pre-wrap";
+$("#meta").textContent=["Python "+d.python+" · CadQuery "+d.cadquery+" · OCP "+d.ocp,"SHA-256 STEP   "+fmt(d.model.sha256),"SHA-256 карты  "+d.spec_sha256,"SHA-256 декларации  "+fmt(d.declaration_sha256)].join("\n");
+</script></body></html>

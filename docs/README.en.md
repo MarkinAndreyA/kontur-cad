@@ -1,29 +1,33 @@
-# Kontur for KOMPAS-3D
+# Kontur for KOMPAS-3D · 1.0.0-rc.3
 
-[Русский](../README.md) · [Download the release candidate](https://github.com/Vzdornik/kontur-cad/releases/tag/v1.0.0-rc.2) · [MIT](../LICENSE)
+[Download for Windows x64](https://github.com/Vzdornik/kontur-cad/releases/tag/v1.0.0-rc.3) · [Русский](../README.md) · [MIT](../LICENSE)
 
-Kontur is a JavaScript library for engineers and AI agents working with KOMPAS-3D through [KompasMCP](https://github.com/SergeySklyarov/Kompas3D-MCP). It builds editable parts and assemblies, changes dimensions, checks mates and verifies exported STEP geometry independently with Python and CadQuery.
+Kontur combines repeatable CAD operations over [KompasMCP](https://github.com/SergeySklyarov/Kompas3D-MCP) with independent STEP and STL checks using CadQuery and Open CASCADE. If you already have the files, the geometry workflow runs locally without KOMPAS or an MCP server.
 
-![Cross-sections of the linear guide assembly at different positions](linear-guide.png)
+## Quick start
 
-## Try it
+Verify the ZIP checksum and extract to a fresh short path. In PowerShell at the repository root, use Node.js 24 x64 and Python 3.12 x64 with pip and venv.
 
-Extract the release ZIP to a short local path. From the repository root, run `node --test tests/kit.test.mjs` with Node.js 24. These seven tests cover integrity, the API surface, a mock server and the example specification. They do not require CAD.
+~~~powershell
+.\kit\install.ps1 -GeometryOnly -Download
+node kit/kontur.mjs demo demo-01
+Invoke-Item demo-01/shifted/report.html
+Invoke-Item demo-01/compare/report.html
+~~~
 
-For the full installation, use Windows x64, KOMPAS-3D v24 Home with COM API5 registered, .NET Runtime 10, Node.js 24 x64 and Python 3.12 x64 with pip and venv. Install them separately. Run in PowerShell with a fresh project directory.
+Both synthetic plates have the same size and volume. The second hole moves from X64 to X65 mm. Expected codes are 0, 1, 1 for the reference, the shifted part, and the difference check. The demo itself returns 0. Use a new output directory for each run.
+
+Run **node kit/kontur.mjs list** to see all eight tools. The local reports and most help text are in Russian. [Examples and input formats](checks.md). Exit codes are 0 for pass within scope, 1 for finding, 2 for incomplete evidence and 3 for error. Motion and surface checks are sampled. Physical performance, print fit and continuous clearance require additional validation.
+
+## CAD integration
+
+The CAD workflow also needs KOMPAS-3D v24 Home with COM API5 and .NET Runtime 10 x64. The installer can fetch a private KompasMCP 0.24.0 instance. The existing external 0.21.1 adapter remains available.
 
 ~~~powershell
 .\kit\install.ps1 -Download -DownloadMcp
 .\kit\doctor.ps1
-node .\kit\new-project.mjs ..\kontur-demo
-Set-Location ..\kontur-demo
-node check.mjs
+node kit/new-project.mjs ../kontur-demo
+node ../kontur-demo/check.mjs
 ~~~
 
-The installer downloads [KompasMCP 0.24.0](https://github.com/SergeySklyarov/Kompas3D-MCP/releases/tag/v0.24.0) and its manifest, checks both SHA-256 hashes and configures a private server in `kit/.mcp-0.24.0`. No global MCP registration is required. Look for `localMcp: true`, 149 schemas and 7 assemblies in the diagnostics. Keep the installation in place. The server stores test documents and logs in that directory.
-
-The installer creates a virtual environment and checks pinned package hashes. Omit `-Download` if you have the full pip cache. The check creates a STEP plate with two through holes and rejects an expected hole position that is off by 1 mm. This does not start CAD.
-
-Save your work and close KOMPAS before running `node live.mjs --live` in the new project. The [example](../kit/consumer/live.mjs) creates new documents, changes a pin diameter from 20 to 24 mm and back, and checks six pairs at each of seven positions. The two intentional collisions must be detected and excluded from `result/accepted.zip`. Use a new project for each run.
-
-This candidate has been tested on one PC with single-body parts and assemblies without subassemblies. Sampled positions cannot rule out collisions between steps. Keep the contents of `kit/` byte-identical for verification. [Report an issue](https://github.com/Vzdornik/kontur-cad/issues/new/choose) with sanitized reproduction steps. Please keep private models, credentials and local paths out of reports.
+This smoke test does not launch CAD. The generated project pins the kit by SHA-256 and exports runTool from kontur.mjs. [CAD guide](../kit/README.md). This is a release candidate. Independent testing on a second PC is pending. The MIT license covers Kontur code. Third-party software retains its own terms.

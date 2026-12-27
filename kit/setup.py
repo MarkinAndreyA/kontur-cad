@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '1.0.0-rc.2'
+VERSION = '1.0.0-rc.3'
 ENV = ROOT/'.venv'
 PY = ENV/'Scripts/python.exe'
 FLAGS = ['-I', '-B', '-X', 'utf8']
@@ -94,10 +94,10 @@ def main():
             'Среда не установлена или выбрана неверно')
     require('include-system-site-packages = false' in (ENV/'pyvenv.cfg').read_text('utf8').lower(),
             'Среда использует глобальные пакеты')
-    code = "import sys,json,cadquery,ezdxf;print(json.dumps([sys.prefix,sys.version.split()[0],cadquery.__version__,ezdxf.__version__]))"
-    prefix, python, cq, dxf = json.loads(run(PY, *FLAGS, '-c', code))
+    code = "import sys,json,cadquery,ezdxf,pypdf;print(json.dumps([sys.prefix,sys.version.split()[0],cadquery.__version__,ezdxf.__version__,pypdf.__version__]))"
+    prefix, python, cq, dxf, pdf = json.loads(run(PY, *FLAGS, '-c', code))
     require(Path(prefix).resolve() == ENV, 'Чужое окружение')
-    report.update(python=python, cadquery=cq, ezdxf=dxf, isolated=True,
+    report.update(python=python, cadquery=cq, ezdxf=dxf, pypdf=pdf, isolated=True,
                   packages=len((ROOT/'releases/geometry-cp312-win64.lock').read_text().splitlines()))
     db = ROOT/'knowledge/kompas24.sqlite'
     if args.index and not db.exists():

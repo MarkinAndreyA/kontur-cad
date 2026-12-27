@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Контур · Сравнение STEP</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:26px 4vw 32px;max-width:1510px;background:#f3f5f5;color:#172e3b;font:15px/1.45 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}header,.band,.toolbar,.legend,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #cdd7db;padding-bottom:15px}header b{font-size:15px;letter-spacing:2px;display:flex;gap:12px;align-items:center}header svg{width:30px;height:30px}
+small,.small{font-size:13px;color:#516473}h1{font-size:clamp(23px,3vw,34px);line-height:1.2;letter-spacing:-.7px;margin:0 0 7px;overflow-wrap:anywhere}h2{font-size:17px;margin:0}p{margin:0}#title{min-width:0}#line{color:#4b606d}#state{background:#ffead3;color:#8b451a;border-radius:20px;padding:6px 15px;font-weight:600}.band{margin:23px 0}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+article,.view,.details{background:white;border:1px solid #d5dfe2;border-radius:13px}
+article{padding:16px 19px}article strong{display:block;font:600 clamp(21px,2.4vw,32px)/1.45 "Segoe UI",sans-serif;letter-spacing:-.6px}article span{font-size:14px;color:#516473}
+.plus strong,.plus i{color:#00765c}.minus strong,.minus i{color:#b53d26}
+i{font-style:normal;font-weight:700}
+.view{margin-top:16px;overflow:hidden}.toolbar{padding:12px 18px}.controls{gap:4px}button{border:1px solid #d5dfe2;border-radius:7px;background:white;color:#243d4b;padding:7px 12px;font:600 14px "Segoe UI",sans-serif;cursor:pointer}button[aria-pressed=true]{background:#163749;border-color:#163749;color:white}button:hover{border-color:#008b75}button:focus-visible{outline:3px solid #1fa58b}
+#stage{background:#102b3b;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:1px}#stage.single{grid-template-columns:1fr}#stage.single #zoom{display:none}
+figure{min-width:0;margin:0;position:relative;background-image:linear-gradient(#2f53615e 1px,transparent 1px),linear-gradient(90deg,#2f53615e 1px,transparent 1px);background-size:24px 24px}figure+figure{border-left:1px solid #55707b;background-color:#143545}figcaption{position:absolute;top:14px;left:17px;font-size:13px;letter-spacing:.5px;color:#c5d8e1;pointer-events:none}
+canvas{display:block;width:100%;height:clamp(320px,31vw,474px)}.single canvas{height:clamp(350px,38vw,550px);cursor:grab;touch-action:none}.single canvas:active{cursor:grabbing}
+.legend{padding:11px 18px;justify-content:flex-start;gap:17px;font-size:13px}.legend span:before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--sw);margin-right:7px}#help{margin-left:auto}
+.details{padding:17px 19px;overflow:auto;margin-top:16px}table{width:100%;border-collapse:collapse;white-space:nowrap;margin-top:8px}td,th{text-align:right;border-top:1px solid #e1e7eb;padding:8px 10px}th{font-size:13px;color:#526976;font-weight:500}td:first-child,th:first-child{text-align:left;padding-left:0}footer{margin-top:14px;color:#516473;font-size:13px}#note{margin:12px 0 0;font-size:14px}
+@media(max-width:850px){.grid{grid-template-columns:1fr 1fr}#stage{grid-template-columns:1fr}figure+figure{border-left:none;border-top:1px solid #55707b}canvas{height:300px}#help{margin-left:0}article{padding:10px}#stage:not(.single) #overview canvas{height:245px}header small{font-size:12px}button{font-size:13px;padding:7px 9px}}
+@media print{body{padding:0;print-color-adjust:exact}button[aria-pressed=false],#reset,#help{display:none}.view,article,.details{break-inside:avoid}}
+</style></head>
+<body>
+<header><b><svg viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="7" fill="#163749"/><path d="M7 8v14h5V8zm6 7 6-7h5l-6 7 6 7h-5z" fill="#67e5c4"/></svg>КОНТУР</b><small id="meta"></small></header>
+<div class="band"><div id="title"><h1 id="files"></h1><p id="line"></p></div><b id="state"></b></div>
+<div class="grid">
+<article class="plus"><span><i>＋</i> Добавлено, мм³</span><strong id="add"></strong><small id="na"></small></article>
+<article class="minus"><span><i>−</i> Удалено, мм³</span><strong id="sub"></strong><small id="nr"></small></article>
+<article><span>Всего изменено, мм³</span><strong id="sum"></strong><small>Сумма обеих разностей</small></article>
+<article><span>Изменение объёма, мм³</span><strong id="net"></strong><small>Объём B минус объём A</small></article>
+</div>
+<section class="view">
+<div class="toolbar"><h2 id="viewTitle"></h2>
+<div class="controls"><button data-mode="section">Сечение</button><button data-mode="change">Разница 3D</button><button data-mode="a">Модель A</button><button data-mode="b">Модель B</button><button id="reset">Сбросить вид</button></div></div>
+<div id="stage"><figure id="overview"><figcaption id="caption"></figcaption><canvas id="main" aria-label="Общий вид"></canvas></figure>
+<figure id="zoom"><figcaption>Фрагмент сечения</figcaption><canvas id="detail" aria-label="Область различий"></canvas></figure></div>
+<div class="legend"><span style="--sw:#0bb891">Добавлено</span><span style="--sw:#f97753">Удалено</span><span style="--sw:#aabfcb" id="gray">Общий материал</span><small id="help"></small></div>
+</section>
+<p id="note"></p>
+<section class="details"><h2>Показатели моделей</h2><table><thead><tr><th>Редакция</th><th>Объём, мм³</th><th>Габариты X × Y × Z, мм</th><th>Начало габарита, мм</th></tr></thead><tbody id="models"></tbody></table></section>
+<section class="details" id="regions"><h2>Участки изменения в исходных координатах</h2><table><thead><tr><th>Материал</th><th>Объём, мм³</th><th>Центр объёма X, Y, Z, мм</th><th>От минимума до максимума, мм</th></tr></thead><tbody id="parts"></tbody></table></section>
+<footer id="footer"></footer>
+<script>
+'use strict';
+const [r,scene]=/*DATA*/;
+const el=id=>document.getElementById(id);
+const fmt=(n,d=3)=>Math.abs(n)<0.5*10**(-d)?'0':n.toLocaleString('ru-RU',{maximumFractionDigits:d});
+const xyz=(a,sep=' · ')=>a.map(v=>fmt(v)).join(sep);
+const vec=a=>a.map(v=>(v>=.0005?'+':'')+fmt(v)).join('  /  ');
+const text=(id,s)=>{el(id).textContent=s};
+const region=[...r.added.regions,...r.removed.regions];
+const hint=r.hole_shift_candidate, trans=r.translation_check, z=r.section_z_mm;
+text('meta','СРАВНЕНИЕ STEP   /   '+r.version+'    ·    мм');
+text('files',r.a.name+'  →  '+r.b.name);
+text('state',({same:'Совпадают в пределах порога',different:'Геометрия различается',translated:'Подтверждён перенос'})[r.status]);
+if(r.status==='same')el('state').style.cssText='background:#d6f6eb;color:#086e53';
+const labels=['X','Y'];
+const move=a=>a.map((v,i)=>Math.abs(v)<1e-6?'':labels[i]+' '+(v>0?'+':'')+fmt(v)+' мм').filter(Boolean).join(', ');
+text('line',hint?'Возможное смещение отверстия Ø'+fmt(hint.diameter_mm)+' мм вдоль '+move(hint.delta_xy_mm):
+  trans?.confirmed?'Перенос A → B по X, Y, Z, мм   '+vec(trans.vector_mm):
+  'Сравнение в исходных координатах обеих редакций');
+for(const [id,n] of Object.entries({add:r.added.volume_mm3,sub:r.removed.volume_mm3,sum:r.symmetric_mm3,net:r.b.volume_mm3-r.a.volume_mm3}))
+  text(id,Math.abs(n)<1e-9?'0':Math.abs(n)<.0005?n.toExponential(2).replace('.',','):fmt(n));
+text('na','Участков в B вне A — '+r.added.regions.length);
+text('nr','Участков в A вне B — '+r.removed.regions.length);
+function row(id,vals){
+  const tr=el(id).insertRow();
+  for(const s of vals)tr.insertCell().textContent=s;
+}
+for(const k of ['a','b']){
+  const b=r[k].bounds_mm;
+  row('models',[k.toUpperCase()+'   '+r[k].name,fmt(r[k].volume_mm3),xyz(b.slice(3).map((v,i)=>v-b[i]),' × '),xyz(b.slice(0,3))]);
+}
+for(const k of ['added','removed'])for(const [j,g] of r[k].regions.entries())
+  row('parts',[(k==='added'?'＋ Добавлено ':'− Удалено ')+(j+1),fmt(g.volume_mm3,6),xyz(g.centroid_mm),xyz(g.bounds_mm.slice(0,3))+'   →   '+xyz(g.bounds_mm.slice(3))]);
+el('regions').hidden=!region.length;
+let note='Сравнение без автоматического совмещения. Координаты отсчитываются от общей базы.';
+if(hint)note='Центр отверстия в плоскости XY, мм   ('+xyz(hint.from_xy_mm,'; ')+') → ('+xyz(hint.to_xy_mm,'; ')+'). Сопоставление по форме, без истории построения.';
+if(trans)note='При пробном переносе A на ('+vec(trans.vector_mm)+') мм остаток добавленного и удалённого материала — '+fmt(trans.added_mm3,6)+' и '+fmt(trans.removed_mm3,6)+' мм³. Вверху показана разница до переноса.';
+if(r.a.style_issues&&[r.a,r.b].some(p=>Object.keys(p.style_issues).length))note+=' При чтении STEP отмечены ошибки оформления. Сравнивались только тела.';
+text('note',note);
+text('footer','Объём общей части '+fmt(r.common_mm3,6)+' мм³. Для совпадения сумма добавленного и удалённого объёма должна быть меньше '+fmt(r.tolerance_mm3)+' мм³. В расчёте использованы твёрдые тела. Контуры и сетки служат для отображения. Подробные значения и SHA-256 сохранены в result.json.');
+const color={a:'#bbcfd9',b:'#bbcfd9',added:'#24d2a4',removed:'#ff815f'};
+const corners=box=>Array.from({length:8},(_,j)=>[0,1,2].map(i=>box[i+((j>>i)&1)*3]));
+const all=[...corners(r.a.bounds_mm),...corners(r.b.bounds_mm)];
+const focus=region.length?region.flatMap(g=>corners(g.bounds_mm)):all;
+function range(points){
+  const min=[Infinity,Infinity,Infinity],max=min.map(n=>-n);
+  for(const p of points)for(let i=0;i<3;i++){min[i]=Math.min(min[i],p[i]);max[i]=Math.max(max[i],p[i])}
+  return {min,max,mid:min.map((n,i)=>(n+max[i])/2),span:min.map((n,i)=>max[i]-n)};
+}
+function prepare(canvas){
+  const w=canvas.clientWidth,h=canvas.clientHeight,scale=Math.min(2,window.devicePixelRatio||1);
+  canvas.width=w*scale;canvas.height=h*scale;
+  const g=canvas.getContext('2d',{willReadFrequently:true}); g.scale(scale,scale);
+  g.lineJoin='round';g.font='13px Segoe UI, sans-serif';g.textAlign='center';
+  return {g,w,h};
+}
+function slice(canvas,points,detail){
+  const {g,w,h}=prepare(canvas),{mid,span}=range(points);
+  const k=Math.min((w-52)/Math.max(span[0],.001),(h-104)/Math.max(span[1],.001));
+  const xy=p=>[w/2+k*(p[0]-mid[0]),h/2+k*(mid[1]-p[1])];
+  g.save();g.beginPath();g.rect(0,38,w,h-76);g.clip();
+  const draw=(name,fill,stroke)=>{
+    for(const mesh of scene[name]){
+      g.beginPath();
+      for(const path of mesh.loops){
+        path.forEach((v,i)=>i?g.lineTo(...xy(v)):g.moveTo(...xy(v)));g.closePath();
+      }
+      if(fill){g.fillStyle=color[name];g.fill('evenodd')}
+      if(stroke){g.strokeStyle=stroke;g.stroke()}
+    }
+  };
+  draw('a',true);draw('b',true);draw('added',true);draw('removed',true);
+  g.setLineDash([4,3]);draw('a',false,'#264e63');g.setLineDash([]);draw('b',false,'#eef7fa');
+  if(detail&&hint){
+    for(const [i,p] of [hint.from_xy_mm,hint.to_xy_mm].entries()){
+      const [x,y]=xy(p);g.strokeStyle='#112633';g.lineWidth=3;
+      g.beginPath();g.moveTo(x-5,y);g.lineTo(x+5,y);g.moveTo(x,y-5);g.lineTo(x,y+5);g.stroke();
+      g.lineWidth=1.5;g.strokeStyle=i?'#ffac91':'#54eec9';g.stroke();
+    }
+  }else if(!detail&&region.length){
+    const box=range(focus),[x,y]=xy(box.min);
+    g.strokeStyle='#29465e';g.lineWidth=1;g.setLineDash([5,4]);
+    g.strokeRect(x-7,y+7,box.span[0]*k+14,-box.span[1]*k-14);
+  }
+  g.restore();g.fillStyle='#cee2eb';
+  const visible=['added','removed'].some(t=>scene[t].some(s=>s.loops.length));
+  g.fillText(detail?(visible?(hint?move(hint.delta_xy_mm):'Область изменений'):'На этом уровне различий не видно'):'X →     Y ↑      ·      Z = '+fmt(z)+' мм',w/2,h-15);
+}
+let mode='section', yaw=-.48,pitch=.94,scale=1,drag=null;
+const main=el('main');
+function render3d(){
+  const {g,w,h}=prepare(main),diff=mode==='change'&&region.length;
+  const {mid,span}=range(diff?focus:all),k=scale*Math.min(w-36,h-90)/Math.max(Math.hypot(...span),.001);
+  const c=Math.cos(yaw),s=Math.sin(yaw),t=Math.cos(pitch),u=Math.sin(pitch);
+  function project(p){
+    const [x,y,z]=p.map((v,i)=>v-mid[i]),q=x*s+y*c;
+    return [w/2+(x*c-y*s)*k,h/2-(q*t+z*u)*k,z*t-q*u];
+  }
+  const facets=[];
+  for(const key of diff?['added','removed']:[mode==='change'?'a':mode])for(const mesh of scene[key]){
+    const vv=mesh.vertices.map(project);
+    for(const tri of mesh.triangles){
+      const [p,q,l]=tri.map(i=>vv[i]);
+      const normal=(q[0]-p[0])*(l[1]-p[1])-(l[0]-p[0])*(q[1]-p[1]);
+      if(normal>=0)continue;
+      const side=Math.hypot((q[1]-p[1])*(l[2]-p[2])-(l[1]-p[1])*(q[2]-p[2]),
+        (q[0]-p[0])*(l[2]-p[2])-(l[0]-p[0])*(q[2]-p[2]))*k;
+      const light=.62+.38*Math.abs(normal)/Math.hypot(normal,side);
+      const rgb=color[key].match(/[a-f0-9]{2}/gi).map(x=>Math.round(parseInt(x,16)*light));
+      facets.push([p[2]+q[2]+l[2],p,q,l,'rgb('+rgb.join(',')+')']);
+    }
+  }
+  facets.sort((a,b)=>a[0]-b[0]);g.lineWidth=.6;
+  for(const [,p,q,l,style] of facets){
+    g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.lineTo(l[0],l[1]);g.closePath();
+    g.fillStyle=g.strokeStyle=style;g.fill();g.stroke();
+  }
+  g.fillStyle='#cee2eb';g.fillText('Ортографическая проекция   ·   '+Math.round(scale*100)+' %',w/2,h-17);
+}
+function redraw(){
+  const flat=mode==='section';
+  el('stage').classList.toggle('single',!flat);
+  text('viewTitle',flat?'Сечение XY':mode==='change'?'Изменённый материал':'Редакция '+mode.toUpperCase());
+  text('caption',flat?'Вид сверху  /  +Z':mode==='change'?(region.length?'Только разности':'Нет различий · модель A'):r[mode].name);
+  text('gray',flat?'Общий материал':'Модель');
+  text('help',flat?'Пунктир — A, сплошной контур — B':'Вращайте мышью, масштабируйте колесом');
+  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(mode===b.dataset.mode));
+  if(flat){slice(main,all,false);slice(el('detail'),focus,true)}else render3d();
+}
+function reset(){yaw=-.48;pitch=.94;scale=1;redraw()}
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;reset()};
+el('reset').onclick=reset;
+main.onpointerdown=e=>{if(mode!=='section'){main.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]}};
+main.onpointermove=e=>{if(drag){yaw+=(e.clientX-drag[0])*.009;pitch+=(e.clientY-drag[1])*.009;drag=[e.clientX,e.clientY];render3d()}};
+main.onlostpointercapture=()=>drag=null;
+main.onwheel=e=>{if(mode!=='section'){e.preventDefault();scale=Math.max(.35,Math.min(8,scale*Math.exp(-e.deltaY*.001)));render3d()}};
+window.onresize=redraw;redraw();
+</script></body></html>

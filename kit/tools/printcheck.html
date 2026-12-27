@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Контур · Подготовка к печати</title>
+<style>
+*{box-sizing:border-box}body{max-width:1250px;margin:auto;padding:24px 4%;background:#f4f6f7;color:#17384a;font:15px/1.5 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+header,.line,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #cbd6da;padding-bottom:14px;letter-spacing:1.6px;font-size:13px;font-weight:650}
+h1{font-size:clamp(23px,3vw,32px);line-height:1.2;margin:20px 0 4px}h2{font-size:19px;margin:0}p{margin:6px 0}
+.grid{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;margin:18px 0}
+section,article{background:white;border:1px solid #d5dfe2;border-radius:12px;padding:18px 22px;min-width:0}
+button{cursor:pointer;border:1px solid #bdcdd3;border-radius:7px;background:white;padding:6px 12px;color:#213e4d;font:inherit}
+button[aria-pressed=true]{background:#173e4f;color:white}
+.pass{color:#076948;background:#e2f5eb}.fail{color:#a12722;background:#ffe9e6}.unverified{color:#854904;background:#fff2d6}
+.tag{border-radius:5px;padding:4px 10px;display:inline-block;font-size:14px;font-weight:650}
+#status{font-size:18px;padding:7px 15px}
+canvas{display:block;width:100%;margin:12px 0 0;background:linear-gradient(#c0d0da40 1px,transparent 1px),linear-gradient(90deg,#c0d0da40 1px,transparent 1px),#f7fafb;background-size:20px 20px}
+.legend{justify-content:center;gap:16px;font-size:13px;color:#49626f;margin:6px 0 14px}
+small,footer,.muted{color:#49626f;font-size:14px}.row{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-items:center;border-top:1px solid #e0e8ec;margin-top:8px;padding-top:8px}
+.row small{width:100%}#local{background:#edf3f6;border-radius:8px;padding:10px 12px}#slice strong{font-size:22px}
+@media(max-width:850px){.grid{grid-template-columns:1fr}section,article{padding:14px}}
+</style></head>
+<body>
+<header><span>КОНТУР &nbsp; / &nbsp; ПОДГОТОВКА К ПЕЧАТИ</span><span id="ver"></span></header>
+<div class="line"><div><h1 id="file"></h1><p id="subtitle" class="muted"></p></div><b id="status"></b></div>
+<div class="grid">
+<section>
+<div class="line"><h2>Проекции STL</h2><nav><button>XY</button> <button>XZ</button> <button>YZ</button></nav></div>
+<canvas width="1120" height="510" aria-label="Геометрия STL, риски и точки максимального измеренного отклонения"></canvas>
+<div class="legend"><span style="color:#ac311d">⊕ Локальное отклонение</span><span style="color:#995304">■ Нависание</span><span style="color:#1261a3">● Проба STEP</span></div>
+<div id="local"></div></section>
+<article id="results"><h2>Сверка с STEP</h2></article>
+<article id="profile"><h2>Проверка по профилю</h2></article>
+<article id="slice"><h2>Оценка слайсера</h2></article>
+</div>
+<footer>Отклонения измерены в выборке точек. Оценка стенок и посадок ограничена заданными пробами. Ориентация задана в координатах модели.
+Физическая посадка и качество печати не подтверждены. Команды на принтер не отправлялись.</footer>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const triangles=__TRIS__;
+const $=s=>document.querySelector(s),d=JSON.parse($("#data").textContent),p=d.profile,r=d.risks;
+const fmt=(n,digits=5)=>n==null?"—":Math.abs(n)>0&&Math.abs(n)<1e-5?n.toExponential(2):n.toLocaleString("ru-RU",{maximumFractionDigits:digits});
+const coords=a=>a.map(x=>fmt(x,3)).join(" / ");
+function add(parent,k,t,c=""){const e=document.createElement(k);e.className=c;e.textContent=t;parent.append(e);return e}
+function row(parent,k,t,state,detail){
+ const e=add(parent,"div","","row");add(e,"b",k);add(e,"span",t,state?"tag "+state:"");
+ if(detail)add(e,"small",detail)
+}
+$("#file").textContent=(d.step?.name||"STEP")+" → "+d.stl.name;
+$("#ver").textContent="STEP / STL   ·   "+d.version;
+$("#subtitle").textContent=p.machine+"  ·  "+p.material+"  ·  сопло "+fmt(p.nozzle_mm)+" мм";
+$("#status").textContent=({fail:"Обнаружена ошибка",pass:"Проверки пройдены",unverified:"Нужна проверка"})[d.status];
+$("#status").className="tag "+d.status;
+for(const c of d.checks)row($("#results"),c.name,({pass:"Прошло",fail:"Нарушено",unverified:"Не проверено"})[c.status],c.status,c.detail);
+if(d.deviations){
+ const vals=Object.values(d.deviations);
+ const worst=vals[0].max_mm>=vals[1].max_mm?0:1,w=vals[worst].worst[0];
+ add($("#local"),"b","Наибольшее измеренное отклонение · "+fmt(w.distance_mm,6)+" мм");
+ add($("#local"),"p",(worst?"STEP":"STL")+"  (X / Y / Z)   "+coords(w.point_mm)+" мм");
+ add($("#local"),"small","Точек в двух направлениях · "+(vals[0].samples+vals[1].samples)+"   /   выше порога · "+(vals[0].above+vals[1].above));
+ row($("#results"),"Объём STEP → STL",fmt(d.step.volume_mm3,3)+" → "+fmt(d.mesh.signed_volume_mm3,3)+" мм³")
+}else if(d.mesh){
+ const terms={degenerate:"Вырожденные грани",duplicate:"Дубликаты",boundary_edges:"Открытые рёбра",nonmanifold_edges:"Неоднозначные рёбра",reversed_edges:"Ошибки обхода",split_vertices:"Разрывы в вершинах",wrong_normals:"Обратные нормали"};
+ for(const [k,n] of Object.entries(d.mesh.errors))if(n)row($("#local"),terms[k],n,"fail");
+ row($("#local"),"Оболочек",d.mesh.shells);
+ if(d.mesh.intersecting_faces)row($("#local"),"Пересечение граней",d.mesh.intersecting_faces.join(" / "),"fail")
+}
+const box=$("#profile");
+if(r){
+ row(box,"Размер XYZ",coords(r.size_mm)+" мм",null,"Область "+coords(p.bed_mm)+" мм · вверх "+r.orientation);
+ row(box,"Контакт со столом",fmt(r.bed_contact_mm2,2)+" мм²");
+ row(box,"Нависания",fmt(r.overhang_mm2,3)+" мм²",r.overhang_faces?"unverified":"pass","Фасеток "+r.overhang_faces+" · порог "+fmt(p.overhang_deg)+"° от вертикали");
+ for(const probe of r.probes){
+  if(probe.reason){row(box,"Проба",probe.reason,"unverified");continue}
+  row(box,probe.kind==="fit"?"Зазор по размеру":"Стенка",fmt(probe.value_mm)+" мм",probe.status==="review"?"unverified":"pass",
+  "Точка "+coords(probe.point)+" мм · вдоль "+probe.axis+" · минимум "+fmt(probe.limit_mm)+" мм")
+ }
+ if(!r.probes.length)add(box,"p","Пробы стенок и посадок не заданы.","muted")
+}else add(box,"p","Измерений по профилю нет.");
+const s=d.slicer;
+if(s){
+ add($("#slice"),"p","OrcaSlicer "+s.version+" · расчётная нарезка");
+ add($("#slice"),"strong",s.time+"  ·  "+fmt(s.grams)+" г");
+ row($("#slice"),"Длина филамента",fmt(s.length_mm/1000,3)+" м");
+ row($("#slice"),"Слоёв",s.layers);
+ add($("#slice"),"p","Слой "+fmt(p.layer_mm)+" мм · "+p.walls+" периметра · заполнение "+fmt(p.infill_percent)+"% · без поддержек.","muted")
+}else add($("#slice"),"p","Нарезка не подтверждена. Время и расход не определены.");
+const canvas=$("canvas"),ctx=canvas.getContext("2d"),buttons=[...document.querySelectorAll("nav button")];
+function draw(which){
+ buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===which)));
+ const [u,v]=[[0,1],[0,2],[1,2]][which],bounds=d.mesh.bounds_mm;
+ const w=canvas.width,h=canvas.height,scale=Math.min((w-105)/(bounds[u+3]-bounds[u]),(h-85)/(bounds[v+3]-bounds[v]));
+ const x=a=>w/2+(a[u]-(bounds[u]+bounds[u+3])/2)*scale;
+ const y=a=>h/2-(a[v]-(bounds[v]+bounds[v+3])/2)*scale;
+ ctx.clearRect(0,0,w,h);
+ for(const layer of [0,1]){
+  for(const tri of triangles){
+   const [a,b,c]=tri,d1=b.map((t,i)=>t-a[i]),d2=c.map((t,i)=>t-a[i]);
+   const n=[0,1,2].map(i=>d1[(i+1)%3]*d2[(i+2)%3]-d1[(i+2)%3]*d2[(i+1)%3]);
+   const sign=r.orientation==="+Z"?1:-1;
+   const down=n[2]*sign < -Math.sin(p.overhang_deg*Math.PI/180)*Math.hypot(...n);
+   const bed=tri.every(t=>Math.abs(t[2]-bounds[sign===1?2:5])<1e-6);
+   if(layer&&(!down||bed))continue;
+   ctx.beginPath();ctx.moveTo(x(a),y(a));ctx.lineTo(x(b),y(b));ctx.lineTo(x(c),y(c));ctx.closePath();
+   ctx.fillStyle=layer?"#edb554":"#b9d1da";ctx.fill();
+   ctx.lineWidth=layer?2:1;ctx.strokeStyle=layer?"#d09736":"#50798a66";ctx.stroke()
+  }
+ }
+ function dot(pt,color,rad,cross){
+  const a=x(pt),b=y(pt);
+  ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=4;ctx.beginPath();ctx.arc(a,b,rad,0,Math.PI*2);
+  if(cross){ctx.moveTo(a-26,b);ctx.lineTo(a+26,b);ctx.moveTo(a,b-26);ctx.lineTo(a,b+26);ctx.stroke()}else ctx.fill();
+ }
+ for(const v of Object.values(d.deviations))if(v.max_mm>1e-6)dot(v.worst[0].point_mm,"#b5361e",16,true);
+ for(const probe of r.probes)if(probe.point)dot(probe.point,"#1261a3",9,false)
+}
+if(triangles.length){buttons.forEach((b,i)=>b.onclick=()=>draw(i));draw(0)}
+else{
+ canvas.remove();$("nav").remove();$(".legend").remove();
+ add($("#local"),"p",r?"Сетка превышает лимит предпросмотра.":"Проекция недоступна до проверки сетки.")
+}
+</script></body></html>

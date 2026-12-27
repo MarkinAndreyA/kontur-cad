@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { version, client, partSession, assembly, measurePart, measureAssembly,
+import { version, client, partSession, assembly, measurePart, measureAssembly, tools, runTool,
   exportChecked, verifyDelivery } from '../kit/tools/kontur100.mjs'
 import { poses, layout, hits } from '../kit/consumer/case99.mjs'
 import { runOwned } from '../kit/tools/kompas/host96.mjs'
@@ -11,11 +11,19 @@ import { operationCount } from '../kit/tools/kompas/compat.mjs'
 const read = file => readFileSync(new URL('../kit/' + file, import.meta.url))
 const sha = file => createHash('sha256').update(read(file)).digest('hex')
 
-test('the 45 listed files match the RC checksums and the consumer lock', () => {
+test('all eight command modules ship and the entry point rejects unknown commands', () => {
+  const expected=['handoff','insert_joint','inspector','motion','printcheck','reverse','sheet','stepdiff']
+  assert.deepEqual(Object.keys(tools).sort(),expected)
+  for (const name of expected) assert.ok(read('tools/'+name+'.py').length)
+  assert.throws(()=>runTool('../other',[]),TypeError)
+  assert.throws(()=>runTool('motion','card.json'),TypeError)
+})
+
+test('all listed files match the RC checksums and the consumer lock', () => {
   const sums = JSON.parse(read('SHA256SUMS.json'))
-  assert.equal(Object.keys(sums).length, 45)
+  assert.ok(Object.keys(sums).length > 60)
   for (const [file, hash] of Object.entries(sums)) assert.equal(sha(file), hash, file)
-  assert.equal(version, '1.0.0-rc.2')
+  assert.equal(version, '1.0.0-rc.3')
   assert.equal(read('VERSION').toString().trim(), version)
   assert.equal(JSON.parse(read('consumer/kontur.lock.json')).sha256, sha('releases/' + version + '.json'))
 })

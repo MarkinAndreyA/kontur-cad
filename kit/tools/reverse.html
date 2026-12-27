@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Контур · Карта отклонений</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#16303d;background:#f2f5f6;font:15px/1.45 "Segoe UI",sans-serif}main{max-width:1310px;margin:auto;padding:28px 4%}
+header,nav,.legend,.between{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{font-weight:650;font-size:12px;letter-spacing:1.6px;color:#395766;padding-bottom:14px;border-bottom:1px solid #c9d6db}
+header b{font-size:15px;color:#006c6e}h1{font-size:clamp(28px,3.8vw,42px);line-height:1.1;letter-spacing:-.04em;margin:22px 0 7px}
+h2{font-size:17px;margin:0 0 8px}p{margin:6px 0 14px}small,.sub,footer{font-size:13px;color:#526c77}.tag{border-radius:20px;padding:7px 15px;background:#d9ebe9;font-weight:600;color:#065d5b}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 272px;gap:16px;margin:18px 0}article,aside,section{background:white;border:1px solid #d5e0e2;border-radius:12px;overflow:hidden}
+nav{padding:12px 14px;gap:8px}button{font:inherit;font-size:14px;padding:7px 11px;background:#f2f5f6;border:1px solid transparent;color:#294c5b;border-radius:6px;cursor:pointer}
+button[aria-pressed=true]{background:#126064;color:white}button:hover{border-color:#5a9a9e}
+canvas{display:block;width:100%;height:clamp(325px,34vw,480px);background:#102e3e;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+.legend{justify-content:flex-start;padding:12px 16px;gap:8px 18px;font-size:13px}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+#cursor{padding:8px 16px;background:#173b4c;font:13px/1.5 Consolas,monospace;color:#e3f7fa;min-height:36px}
+aside,section{padding:18px}.metric{font-size:28px;letter-spacing:-.03em;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.25}
+.row{border-bottom:1px solid #e0e7e9;padding:12px 0}.row:first-child{padding-top:0}.row:last-child{border:0;padding-bottom:0}
+#peak{color:#bd4229}#area{color:#7353bf}.tiny{font-size:12px}section{display:grid;grid-template-columns:1fr 1fr;gap:24px}section p{font-size:14px;margin-bottom:0}
+footer{padding:12px 0}a{color:#086d73}#names{overflow-wrap:anywhere}#notice{font-weight:600;color:#8f3825}
+@media(max-width:920px){.grid{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr;gap:14px}.row{padding:0;border:0}}
+@media(max-width:570px){main{padding:18px 3%}section{grid-template-columns:1fr}.metric{font-size:23px}canvas{height:310px}button{font-size:13px}}
+</style>
+<main>
+<header><b>КОНТУР &nbsp; / &nbsp; РЕВЕРС</b><span>ГЕОМЕТРИЯ &nbsp; · &nbsp; ММ</span></header>
+<div class="between"><div><h1>Карта отклонений</h1><div id="names" class="sub"></div></div><div class="tag" id="status"></div></div>
+<p id="notice"></p>
+<div class="grid">
+<article>
+<nav><div><button id="back">Модель → сетка</button> <button id="forward">Сетка → модель</button></div>
+<div><button id="top">Сверху</button> <button id="iso">Объём</button> <button id="only">Только зоны</button></div></nav>
+<canvas aria-label="Облако замеров. Перетащите для вращения, колесо меняет масштаб"></canvas>
+<div id="cursor">Наведите на точку, чтобы увидеть координаты и расстояние</div>
+<div class="legend" id="legend"></div>
+</article>
+<aside>
+<div class="row"><small>Максимум в покрытой зоне</small><div class="metric" id="peak"></div><div id="loc" class="sub"></div></div>
+<div class="row"><small>Сопоставлено по площади</small><div class="metric" id="coverage"></div><div class="sub" id="count"></div></div>
+<div class="row"><small>Нет уверенного соответствия</small><div class="metric" id="area"></div><div class="sub" id="bound"></div></div>
+<div class="row"><small>Выше порога с запасом</small><div class="metric" id="diff"></div><div class="sub" id="maybe"></div></div>
+<div class="row"><small>Контроль совмещения · RMS</small><div class="metric" id="rms"></div><div class="sub" id="before"></div></div>
+</aside>
+</div>
+<section><div><h2>Как читать карту</h2><p id="guide"></p><p>Потяните деталь для вращения. Колесо меняет масштаб вокруг центра. Кнопка «Сверху» возвращает исходный вид.</p></div>
+<div><h2>Что означают цвета</h2><p id="threshold"></p><p>Фиолетовый отмечает край пропуска, противоположную поверхность или выход за предел поиска. Эти точки не входят в максимум. Площади оценены по выборке.</p></div></section>
+<footer>Все координаты приведены к осям STEP. Показаны абсолютные расстояния до ближайшей поверхности. <a href="result.json">Протокол измерений</a></footer>
+</main>
+<script>
+const [report,sets]=__MEASUREMENTS__;
+const $=id=>document.getElementById(id),put=(id,v)=>$(id).textContent=v;
+const format=(x,n=2)=>x==null?'—':x.toLocaleString('ru-RU',{minimumFractionDigits:n,maximumFractionDigits:n});
+const colors=['#76ced0','#e8efee','#ffbc43','#ff6043','#b594ff'],labels=['Фон','В пределах допуска','Пограничная зона','Расхождение','Недостаточно данных'];
+const g=report.guard_mm,t=report.settings.tolerance_mm;
+put('names',(report.native?report.native.name+' → ':'')+report.step.name+'   /   '+report.scan.name+'   ·   '+format(report.model_scan.samples,0)+' точек в каждом направлении');
+put('status',({consistent:'В выборке согласуется',incomplete:'Требуется проверка',difference:'Выявлено расхождение',unverified:'Оценка не подтверждена'})[report.status]);
+if(report.status==='difference')$('status').style.cssText='color:#a73721;background:#ffe4d9';
+put('notice',report.reason||'');
+put('threshold','До '+format(g,3)+' мм включительно — фон с учётом шума, совмещения и сетки STEP. Допуск '+format(t)+' мм. Зона сомнения от '+format(t-g,3)+' до '+format(t+g,3)+' мм.');
+put('rms',format(report.registration.check.rms_mm,6)+' мм');
+put('before','До совмещения '+format(report.registration.before.rms_mm,3)+' мм');
+colors.forEach((v,i)=>{const a=document.createElement('span'),d=document.createElement('i');d.className='dot';d.style.background=v;d.style.border='1px solid #1234';a.append(d,labels[i]);$('legend').append(a)});
+let key='model_scan',yaw=0,pitch=0,zoom=1,only=false,drag=null,screen=[],scheduled=false;
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+const box=report.step.bounds_mm,center=box.slice(0,3).map((v,i)=>(v+box[i+3])/2),extent=box.slice(0,3).map((v,i)=>box[i+3]-v);
+function toggle(id,v){$(id).setAttribute('aria-pressed',String(v))}
+function change(k){
+ key=k;const s=report[k],back=k==='model_scan';
+ put('cursor','Наведите на точку, чтобы увидеть координаты и расстояние');
+ toggle('back',back);toggle('forward',!back);
+ put('peak',format(s.max_mm,4)+' мм');
+ put('loc',s.worst?'XYZ   '+s.worst.source.map(x=>format(x,1)).join('  ·  '):'Нет опоры');
+ put('coverage',format(s.coverage_pct)+' %');put('count',format(s.samples-s.counts.unknown,0)+' из '+format(s.samples,0)+' точек');
+ put('area','≈ '+format(s.area_mm2.unknown,1)+' мм²');put('bound','Открытых рёбер STL  '+report.scan.open_edges);
+ put('diff','≈ '+format(s.area_mm2.different,1)+' мм²');put('maybe','Пограничных точек  '+s.counts.borderline);
+ put('guide',back?'На поверхности модели видны места, для которых в скане нет опоры. Проверьте их дополнительным обмером.':'На поверхности сетки видны измеренные выступы и впадины. Пропуски скана ищите в направлении «Модель → сетка».');draw()
+}
+function draw(){if(!scheduled){scheduled=true;requestAnimationFrame(paint)}}
+function paint(){
+ scheduled=false;
+ const w=canvas.clientWidth,h=canvas.clientHeight,ratio=Math.min(2,devicePixelRatio||1);
+ canvas.width=w*ratio;canvas.height=h*ratio;ctx.scale(ratio,ratio);
+ const co=Math.cos(yaw),si=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+
+ const project=(x,y,z)=>[x*co-y*si,(y*co+x*si)*cp-z*sp,(y*co+x*si)*sp+z*cp];
+ const ww=Math.abs(co)*extent[0]+Math.abs(si)*extent[1],hh=(Math.abs(co)*extent[1]+Math.abs(si)*extent[0])*Math.abs(cp)+Math.abs(sp)*extent[2];
+ const scale=zoom*Math.min((w-70)/Math.max(ww,.001),(h-74)/Math.max(hh,.001));
+ const a=sets[key];screen=[];
+ const radius=Math.min(5,Math.max(1.45,scale*Math.sqrt(report[key].source_area_mm2/report[key].samples)*.78));
+ for(let i=0;i<a.length;i+=5){
+   if(only&&a[i+4]<2)continue;
+   const [x,y,z]=project(a[i]/1000-center[0],a[i+1]/1000-center[1],a[i+2]/1000-center[2]);
+   screen.push([w/2+x*scale,h/2-y*scale,z,i]);
+ }
+ screen.sort((a,b)=>a[2]-b[2]);
+ const dz=Math.max(.001,(screen.at(-1)?.[2]??0)-(screen[0]?.[2]??0));
+ for(const [x,y,z,i] of screen){
+   const cat=a[i+4],r=cat<2?radius:radius*1.35;
+   const light=.5+.5*(z-screen[0][2])/dz;
+   ctx.fillStyle=cat===0?'rgb('+Math.round(118*light)+','+Math.round(206*light)+','+Math.round(208*light)+')':colors[cat];
+   ctx.globalAlpha=cat===0 ? .78 : 1;ctx.fillRect(x-r,y-r,2*r,2*r)
+ }
+ ctx.globalAlpha=1;ctx.strokeStyle='#e1f4fa';ctx.fillStyle='#e1f4fa';ctx.font='12px Segoe UI';
+ for(const [axis,p] of [['X',[1,0,0]],['Y',[0,1,0]],['Z',[0,0,1]]]){
+   const [x,y]=project(...p);if(Math.hypot(x,y)<.1)continue;
+   const m=1/Math.hypot(x,y);
+   ctx.beginPath();ctx.moveTo(36,h-36);ctx.lineTo(36+x*19*m,h-36-y*19*m);ctx.stroke();ctx.fillText(axis,32+x*28*m,h-32-y*28*m)
+ }
+ const len=10**Math.floor(Math.log10(100/scale)),px=len*scale;
+ ctx.fillRect(w-20-px,h-20,px,1);ctx.textAlign='right';ctx.fillText(len+' мм',w-20,h-26)
+}
+canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,yaw,pitch];canvas.setPointerCapture(e.pointerId)};
+canvas.onpointerup=canvas.onpointercancel=()=>drag=null;
+canvas.onpointermove=e=>{
+ if(drag){yaw=drag[2]+(e.clientX-drag[0])*.009;pitch=drag[3]+(e.clientY-drag[1])*.009;draw();return}
+ const a=sets[key];let found=-1,best=64;
+ for(let j=screen.length-1;j>=0;j--){
+   const [x,y,z,i]=screen[j],d=(x-e.offsetX)**2+(y-e.offsetY)**2;
+   if(d<best){best=d;found=i;if(d<9)break}
+ }
+ const i=found;
+ put('cursor',i<0?'Наведите на точку для измерения':'XYZ '+a.slice(i,i+3).map(v=>format(v/1000)).join(' · ')+'   |   '+labels[a[i+4]]+(a[i+4]===4?'':'   '+format(a[i+3]/10000,4)+' мм'))
+};
+canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.6,Math.min(5,zoom*Math.exp(-e.deltaY*.001)));draw()};
+$('back').onclick=()=>change('model_scan');$('forward').onclick=()=>change('scan_model');
+$('top').onclick=()=>{yaw=pitch=0;zoom=1;draw()};$('iso').onclick=()=>{yaw=-.72;pitch=-.78;zoom=1;draw()};
+$('only').onclick=()=>{only=!only;toggle('only',only);draw()};
+window.onresize=draw;change(key)
+</script></html>

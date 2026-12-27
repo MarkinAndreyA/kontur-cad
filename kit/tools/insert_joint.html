@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Контур · Крышка и основание</title>
+<style>
+*{box-sizing:border-box}body{max-width:1280px;margin:auto;padding:24px 4%;background:#f4f6f7;color:#17384a;font:15px/1.5 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header,.line,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #cbd6da;padding-bottom:14px;letter-spacing:1.6px;font-size:13px;font-weight:650}
+h1{font-size:clamp(23px,3vw,34px);line-height:1.2;margin:22px 0 4px}h2{font-size:19px;margin:0}p{margin:6px 0}a{color:#085978;text-underline-offset:4px}
+.grid{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;margin:18px 0}
+section,article{background:white;border:1px solid #d5dfe2;border-radius:12px;padding:18px 22px;min-width:0}
+button,select{cursor:pointer;border:1px solid #bdcdd3;border-radius:7px;background:white;padding:6px 10px;color:#213e4d;font:inherit}
+button[aria-pressed=true]{background:#173e4f;color:white}nav{display:flex;flex-wrap:wrap;gap:6px}
+.tag{border-radius:7px;padding:6px 13px;display:inline-block;font-size:16px;color:#076948;background:#e2f5eb;font-weight:650}
+svg{display:block;width:100%;margin:12px 0;background:linear-gradient(#c0d0da40 1px,transparent 1px),linear-gradient(90deg,#c0d0da40 1px,transparent 1px),#f7fafb;background-size:20px 20px}
+.legend{justify-content:center;gap:14px;font-size:14px;color:#405c6a}
+small,footer,.muted{color:#49626f;font-size:14px}.row{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-items:center;border-top:1px solid #e0e8ec;margin-top:8px;padding-top:8px}
+.results{margin-top:14px}.results .row b{font-size:16px}
+#caption{background:#edf3f6;border-radius:8px;padding:10px 12px;margin:12px 0}
+#files a{margin-left:14px}footer{margin-top:14px}
+@media(max-width:850px){.grid{grid-template-columns:1fr}section,article{padding:14px}}
+</style></head>
+<body>
+<header><span>КОНТУР &nbsp; / &nbsp; ГЕНЕРАТОР УЗЛОВ</span><span id="ver"></span></header>
+<div class="line"><div><h1>Крышка и основание</h1><p id="subtitle" class="muted"></p></div><b class="tag">Цифровая сборка прошла</b></div>
+<div class="grid">
+<section>
+<div class="line"><h2>Сечение через ось</h2><nav><button>В сборе</button><button>Гнездо</button><button>Вставка</button></nav></div>
+<svg id="detail" viewBox="0 0 490 370" role="img" aria-label="Разрез крепёжного узла"></svg>
+<div class="legend"><span style="color:#136960">■ Основание</span><span style="color:#416f9d">■ Крышка</span><span style="color:#9e6315">■ Вставка</span><span style="color:#49535f">■ Винт</span></div>
+<p id="caption"></p>
+<small>Размеры в мм. Условные оболочки крепежа. Резьба, накатка и растекание материала не показаны.</small>
+</section>
+<section>
+<div class="line"><h2>Основание сверху</h2><select aria-label="Крепёжная точка"></select></div>
+<svg id="plan" viewBox="0 0 460 255" role="img" aria-label="Положение четырёх крепёжных осей"></svg>
+<p id="xy" class="muted"></p>
+<div id="numbers" class="results"></div>
+</section>
+<article><h2>Проверка сопряжения</h2><div id="more"></div></article>
+<article><h2>Файлы для проверки и печати</h2><div id="files"></div>
+<p class="muted">STL ориентированы плоскими поверхностями на стол. STEP сборки содержит условную геометрию уже установленных вставок.</p></article>
+</div>
+<article><h2>Начните с образца</h2><p id="coupon"></p>
+<p>Сравните размеры напечатанных отверстий и посадку на образце. Отдельная планка нужна для пробной сборки с винтами. Допустимая поправка к диаметру в карте от 0 до +0,20 мм.</p></article>
+<footer>Посадка в материале, прочность, затяжка и соответствие реальному инструменту требуют проверки. <a href="report.json">Протокол измерений</a></footer>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const $=s=>document.querySelector(s),data=JSON.parse($("#data").textContent),p=data.card,f=data.fit,[X,Y,H]=p.size_mm;
+const fmt=n=>n.toLocaleString("ru-RU",{maximumFractionDigits:4});
+function add(parent,k,t,c=""){const el=document.createElement(k);el.className=c;el.textContent=t;parent.append(el);return el}
+function row(parent,k,t){const e=add(parent,"div","","row");add(e,"span",k);return add(e,"b",t)}
+function svg(parent,tag,attributes,text){
+ const e=document.createElementNS(parent.namespaceURI,tag);
+ for(const [k,v] of Object.entries(attributes))e.setAttribute(k,v);
+ if(text!=null)e.textContent=text;parent.append(e);return e
+}
+const base="#41968d",cap="#87b6df",insert="#d8a34a",screw="#637183",ink="#153c4a";
+$("#ver").textContent="STEP / STL   ·   "+data.version;
+$("#subtitle").textContent=p.size_mm.map(fmt).join(" × ")+" мм   ·   4 × CNC Kitchen "+p.insert+"   ·   4 × "+p.screw;
+const plan=$("#plan"),detail=$("#detail"),sel=$("select"),buttons=[...document.querySelectorAll("nav button")];
+let view=0;
+function drawPlan(){
+ plan.replaceChildren();
+ const scale=Math.min(410/X,224/Y),x=a=>230+(a-X/2)*scale,y=b=>128-(b-Y/2)*scale;
+ function outline(w,fill){svg(plan,"rect",{x:x(w),y:y(Y-w),width:(X-2*w)*scale,height:(Y-2*w)*scale,fill,stroke:ink})}
+ outline(0,base);outline(p.wall_mm,"#dbece8");
+ f.stations.forEach((s,i)=>{
+  const [a,b]=s.xy_mm,active=i===Number(sel.value);
+  const g=svg(plan,"g",{cursor:"pointer"});
+  for(const [d,fill] of [[p.boss_mm,base],[s.bore_mm,"#fff"]])svg(g,"circle",{cx:x(a),cy:y(b),r:scale*d/2,stroke:ink,fill});
+  if(active)svg(g,"circle",{cx:x(a),cy:y(b),r:scale*p.installer_mm/2,stroke:"#a74714","stroke-width":2,"stroke-dasharray":"4 2",fill:"none"});
+  svg(g,"text",{x:x(a)+(a<X/2?1:-1)*scale*(p.boss_mm/2+5),y:y(b)+5,fill:active?"#a74714":ink,"font-size":15,"text-anchor":"middle"},"№"+(i+1));
+  g.onclick=()=>{sel.value=i;update()}
+ });
+ svg(plan,"text",{x:230,y:132,fill:ink,"font-size":16,"text-anchor":"middle"},fmt(X)+" × "+fmt(Y));
+}
+function drawSection(s){
+ detail.replaceChildren();
+ const scale=Math.min(20,318/(p.depth_mm+p.lid_mm+6),275/p.boss_mm);
+ const cx=207,y0=27+(p.lid_mm+3)*scale;
+ const x=a=>cx+a*scale,y=b=>y0-b*scale;
+ const r=p.boss_mm/2,t=p.lid_mm,l=p.plug_mm,h=p.depth_mm,d=s.bore_mm/2;
+ function rect(a,b,w,height,color){svg(detail,"rect",{x:x(a),y:y(b+height),width:w*scale,height:height*scale,fill:color,stroke:ink,"stroke-width":1.1})}
+ function label(text,a,b,dy){
+  const pos=y(b)+dy;
+  svg(detail,"path",{d:"M"+x(a)+" "+y(b)+" L 346 "+pos+" H 359",stroke:ink,fill:"none"});
+  svg(detail,"text",{x:365,y:pos+4,"font-size":14,fill:ink},text)
+ }
+ const extent=r+p.relief_gap_mm+1.6;
+ rect(-r,-h-1.6,r*2,1.6,base);
+ for(const sign of [-1,1]){
+  const side=(a,b,z,h,c)=>rect(sign>0?a:-b,z,b-a,h,c);
+  if(view===1)side(d,r,-h,h,base);
+  else{
+   side(d,r,-h,h-5.7,base);side(2.3,r,-5.7,5.7,base);side(1.5,2.3,-5.7,5.7,insert)
+  }
+  if(view===0){side(p.through_mm/2,extent,0,t,cap);side(r+p.relief_gap_mm,extent,-l,l,cap)}
+ }
+ if(view===0){
+  rect(-1.5,t-8,3,8,screw);rect(-2.75,t,5.5,3,screw);rect(-1.25,t+1.5,2.5,1.5,"#f7fafb");
+  label("M3 × 8",2.75,t+1.5,0);label("Крышка "+fmt(t),3,t/2,0);
+  label("Вход "+fmt(s.engagement_mm),1.5,(t-8)/2,0)
+ }
+ if(view===1){
+  label("Ø"+fmt(d*2),d,-.4,0);label("Глубина "+fmt(h),d,-h,0)
+ }else{
+  label("Ø4,6 × 5,7",2.3,-4.8,0);label("Запас "+fmt(s.below_insert_mm),0,-(5.7+h)/2,6)
+ }
+ svg(detail,"line",{x1:cx,y1:8,x2:cx,y2:y(-h-1.7),stroke:ink,"stroke-dasharray":"8 4 2 4"});
+ svg(detail,"text",{x:14,y:355,fill:ink,"font-size":14},"Ниже гнезда до низа детали "+fmt(s.bottom_mm)+" мм · стойка показана с обрывом");
+ $("#caption").textContent=["Винт прижимает крышку. До нижнего торца вставки осталось "+fmt(s.screw_to_insert_end_mm)+" мм.",
+ "Глухое гнездо под термовставку. Пунктир на плане обозначает габарит насадки.",
+ "Вставка заподлицо с торцом. Место под её наружный габарит показано после установки."][view];
+ buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(view===i)))
+}
+function update(){
+ const s=f.stations[Number(sel.value)],n=$("#numbers");
+ n.replaceChildren();drawPlan();drawSection(s);
+ $("#xy").textContent="От левого нижнего угла · X "+fmt(s.xy_mm[0])+" / Y "+fmt(s.xy_mm[1])+" мм";
+ for(const [name,value] of [["Отклонение осей",s.axis_error_mm],["Стенка вокруг вставки",s.radial_wall_mm],["До дна от конца винта",s.screw_to_floor_mm],["Резерв вокруг насадки",s.installer_margin_mm]])row(n,name,fmt(value)+" мм")
+}
+f.stations.forEach((s,i)=>add(sel,"option","Точка "+(i+1)).value=i);
+sel.onchange=update;buttons.forEach((b,i)=>b.onclick=()=>{view=i;update()});
+update();
+for(const [k,v] of [["Тел / проверенных пар",f.solids+" / "+f.pairs],["Пересечений после установки",f.collisions],["Выступ / стенки корпуса",fmt(f.side_gaps_mm[0])+" мм"],["Стойка / выборка крышки",fmt(f.stations[0].radial_relief_mm)+" мм"],["Винт / отверстие по радиусу",fmt(f.stations[0].radial_screw_gap_mm)+" мм"],["Насадка / отвёртка","Ø"+fmt(p.installer_mm)+" / Ø"+fmt(p.driver_mm)]])row($("#more"),k,v);
+for(const [k,v] of [["base","Основание"],["lid","Крышка"],["assembly","Сборка с крепежом"],["coupon","Образец"],["coupon-lid","Планка образца"]]){
+ const links=row($("#files"),v,"");for(const ext of k==="assembly"?["step"]:["step","stl"])add(links,"a",ext.toUpperCase()).href=k+"."+ext
+}
+$("#coupon").textContent="От срезанного угла вдоль длинной стороны идут гнёзда "+data.coupon.map(t=>"Ø"+fmt(t.diameter_mm)).join(" → ")+" мм. Глубина "+fmt(data.coupon[0].depth_mm)+" мм.";
+</script></body></html>

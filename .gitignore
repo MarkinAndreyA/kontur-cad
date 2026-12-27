@@ -7,6 +7,8 @@ __pycache__/
 knowledge/
 reference/
 result/
+/demo-*/
+/diff-*/
 *.m3d
 *.a3d
 *.cdw

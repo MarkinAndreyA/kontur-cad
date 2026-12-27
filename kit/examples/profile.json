@@ -1,0 +1,21 @@
+{
+  "machine": "Flashforge AD5X · расчётный профиль",
+  "bed_mm": [
+    220,
+    220,
+    220
+  ],
+  "nozzle_mm": 0.4,
+  "material": "PETG-CF",
+  "density_g_cm3": 1.29,
+  "line_mm": 0.42,
+  "layer_mm": 0.2,
+  "walls": 4,
+  "infill_percent": 20,
+  "wall_min_mm": 0.84,
+  "overhang_deg": 45,
+  "clearance_min_mm": 0.3,
+  "bounds_mm": 0.01,
+  "volume_relative": 0.0001,
+  "surface_mm": 0.02
+}

@@ -1,0 +1,24 @@
+{
+  "insert": "TC-M3x5.7",
+  "screw": "ISO 4762 M3x8",
+  "size_mm": [
+    100,
+    64,
+    30
+  ],
+  "wall_mm": 3,
+  "lid_mm": 3,
+  "plug_mm": 4,
+  "inset_mm": [
+    11,
+    11
+  ],
+  "boss_mm": 10,
+  "depth_mm": 7,
+  "compensation_mm": 0,
+  "side_gap_mm": 0.3,
+  "relief_gap_mm": 0.5,
+  "through_mm": 3.4,
+  "installer_mm": 12,
+  "driver_mm": 14
+}

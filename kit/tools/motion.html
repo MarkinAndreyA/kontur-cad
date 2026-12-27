@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Контур · Механизмы</title>
+<style>
+*{box-sizing:border-box}body{max-width:1260px;margin:auto;padding:24px 4%;background:#f4f6f7;color:#17384a;font:15px/1.5 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header,.line,.legend,.slider{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #cbd6da;padding-bottom:14px;letter-spacing:1.6px;font-size:13px;font-weight:650}
+h1{font-size:clamp(25px,3vw,34px);line-height:1.2;margin:22px 0 4px}h2{font-size:19px;margin:0}p{margin:6px 0}
+section,aside,article{background:white;border:1px solid #d5dfe2;border-radius:12px;padding:18px 22px;overflow-wrap:anywhere;min-width:0}
+.grid{display:grid;grid-template-columns:1.9fr 1fr;gap:16px;margin:20px 0}
+button,select{cursor:pointer;border:1px solid #bdcdd3;border-radius:7px;background:white;padding:7px 10px;color:#213e4d;font:inherit;max-width:100%}
+button:disabled{opacity:.5;cursor:default}button:hover,select:hover{border-color:#173e4f}button[aria-pressed=true]{background:#173e4f;color:white}
+.free,.clear_samples{color:#076948;background:#e2f5eb}.violation,.overlap{color:#a12722;background:#ffe9e6}.low,.unverified{color:#854904;background:#fff2d6}.touch{color:#315080;background:#e8effb}
+.tag{border-radius:5px;padding:4px 10px;display:inline-block;font-size:14px;font-weight:650}
+#status{font-size:18px;padding:7px 15px}#chart{display:block;width:100%;margin:12px 0 0;cursor:crosshair}
+.legend{justify-content:center;gap:12px;font-size:13px;color:#49626f}.legend i{border-radius:50%;display:inline-block;width:9px;height:9px;margin-right:4px}
+.slider{flex-wrap:nowrap;gap:8px;margin:14px 0 8px}.slider input{flex:1;min-width:0;accent-color:#175770}
+small,footer,.muted{color:#49626f;font-size:14px}footer{margin-top:16px}#events>div{border-top:1px solid #e0e8ec;margin-top:12px;padding-top:10px}
+#events strong{font-size:22px;display:block}#events button{padding:4px 8px;font-size:14px;margin-top:6px}
+#reading{background:#f4f7f8;border-radius:7px;padding:10px 12px}.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:14px;margin-top:10px}
+td,th{padding:9px 10px;border-top:1px solid #e2e8eb}th{white-space:nowrap;color:#49626f;font-weight:600}
+td button{padding:0;text-align:left;color:#085978;border:0;text-decoration:underline;text-underline-offset:3px}
+tr.current, tr.current button{background:#eaf2f5}
+@media(max-width:890px){.grid{grid-template-columns:1fr}section,aside,article{padding:14px}#chart{min-height:145px}td{min-width:90px}}
+</style></head>
+<body>
+<header><span>КОНТУР &nbsp; / &nbsp; МЕХАНИЗМЫ</span><span id="ver"></span></header>
+<div class="line"><div><h1 id="file"></h1><p id="route" class="muted"></p></div><b id="status"></b></div>
+<div class="grid">
+<section>
+<div class="line"><select id="pair" aria-label="Пара деталей"></select><button id="zoom">Область переходов</button></div>
+<p class="muted" id="caption"></p>
+<svg id="chart" viewBox="0 0 640 220" role="img" aria-label="Зазор в измеренных положениях"></svg>
+<div class="legend"></div>
+<div class="slider"><button id="prev" aria-label="Предыдущий замер">←</button>
+<input type="range" min="0" value="0" id="range" aria-label="Измеренное положение">
+<button id="next" aria-label="Следующий замер">→</button></div>
+<div id="reading" aria-live="polite"></div>
+</section>
+<aside><h2>Границы по измерениям</h2><p id="rule"></p><div id="events"></div></aside>
+</div>
+<article><h2>Проверенные пары</h2><div class="scroll"><table>
+<thead><tr><th>Компоненты</th><th>Замеров</th><th>Требуется, мм</th><th>Мин. зазор, мм</th><th>Макс. пересечение, мм³</th><th>Результат</th></tr></thead>
+<tbody></tbody></table></div></article>
+<footer>Границы показаны по соседним замерам. Точки на графике соответствуют вычисленным положениям.
+Ползунок перебирает замеры в порядке движения с переменным шагом. Дискретная проверка не гарантирует отсутствие событий между замерами.
+<p id="footer"></p></footer>
+<script type="application/json" id="payload">__DATA__</script>
+<script>
+"use strict";
+const $=s=>document.querySelector(s),data=JSON.parse($("#payload").textContent),plan=data.plan,m=plan.motion,
+unit=m.kind==="rotation"?"°":" мм",chart=$("#chart"),range=$("#range"),pairs=$("#pair");
+const labels={clear_samples:"Без нарушений в замерах",violation:"Есть нарушение",unverified:"Не проверено",free:"Свободно",low:"Мал зазор",touch:"Касание",overlap:"Пересечение"};
+const colors={free:"#08765d",low:"#c27904",touch:"#3a5db5",overlap:"#c0372e"};
+const part=new Map(Object.entries({arm:"Подвижная пластина",base:"Основание",stop:"Упор",pin:"Ось",slider:"Ползун",fence:"Преграда"}));
+const title=p=>p.ids.map(x=>part.get(x)||x).join(" / ");
+function add(parent,kind,text,cls=""){const el=document.createElement(kind);el.textContent=text;el.className=cls;parent.append(el);return el}
+function fmt(n,p=6){return n==null?"—":Math.abs(n)>0&&Math.abs(n)<1e-6?n.toExponential(2):n.toLocaleString("ru-RU",{maximumFractionDigits:p})}
+function q(n){return fmt(n)+unit}
+function tag(el,code){el.textContent=labels[code];el.className="tag "+code}
+$("#ver").textContent="STEP  /  "+data.version;
+$("#file").textContent=plan.name;tag($("#status"),data.status);
+$("#route").textContent="Ход "+q(m.start)+" → "+q(m.end)+"  ·  исходный шаг "+q(m.step)+"  ·  уточнение до "+q(m.resolution);
+$("#footer").textContent="CadQuery "+data.cadquery+" · OCP "+data.ocp+" · полоса касания "+fmt(data.contact_band_mm)+" мм. Положительный объём пересечения всегда считается нарушением.";
+for(const k in colors){const item=add($(".legend"),"span","");add(item,"i","").style.background=colors[k];item.append(labels[k])}
+let pair,rows,zoom,mark,x;
+function svg(kind,attr,text){
+ const e=document.createElementNS(chart.namespaceURI,kind);
+ for(const [k,v] of Object.entries(attr))e.setAttribute(k,v);
+ if(text!=null)e.textContent=text;chart.append(e);return e;
+}
+function select(i){
+ if(!rows.length)return;
+ range.value=String(i);
+ const index=Number(range.value),r=rows[index];
+ $("#prev").disabled=index===0;$("#next").disabled=index===rows.length-1;
+ const box=$("#reading");box.replaceChildren();
+ const l=add(box,"div","","line");add(l,"b",pair.active?q(r.q):"Фиксированная пара");tag(add(l,"span",""),r.kind);
+ add(box,"p","Зазор "+fmt(r.gap_mm)+" мм   ·   пересечение "+fmt(r.volume_mm3)+" мм³");
+ add(box,"small","Замер "+(index+1)+" из "+rows.length+(pair.coarse.includes(r.q)?" · исходный":" · уточнение"));
+ const pos=x(r.q);mark.setAttribute("x1",pos);mark.setAttribute("x2",pos);
+}
+function plot(){
+ chart.replaceChildren();rows=pair.samples;
+ const events=[...pair.contact,...pair.violation];
+ if(zoom&&events.length){
+  const values=events.flatMap(t=>[t.before,t.after]),a=Math.min(...values),b=Math.max(...values);
+  const pad=Math.max((b-a)*.7,m.resolution*15);
+  rows=rows.filter(r=>r.q>=a-pad&&r.q<=b+pad);
+ }
+ $("#zoom").disabled=!events.length;$("#zoom").setAttribute("aria-pressed",String(zoom));
+ $("#zoom").textContent=zoom?"Весь ход":"Область переходов";
+ $("#caption").textContent="Зазор, мм   ·   "+(pair.active?q(rows[0].q)+" → "+q(rows.at(-1).q):"без относительного движения");
+ const first=rows[0].q,last=rows.at(-1).q,ymax=Math.max(.001,pair.min_mm,...rows.map(r=>r.gap_mm))*1.12;
+ x=v=>first===last?330:65+537*(v-first)/(last-first);
+ const y=g=>184-166*g/ymax;
+ const text={fill:"#49626f","font-size":13,"text-anchor":"middle"};
+ for(let i=0;i<5;i++){
+  const g=ymax*i/4;
+  svg("line",{x1:65,x2:602,y1:y(g),y2:y(g),stroke:"#dce5e9"});
+  svg("text",{...text,x:56,y:y(g)+4,"text-anchor":"end"},fmt(g,4));
+  const v=first+(last-first)*i/4;
+  if(first!==last)svg("text",{...text,x:x(v),y:209},q(v));
+ }
+ svg("line",{x1:65,x2:602,y1:y(pair.min_mm),y2:y(pair.min_mm),stroke:"#c27904","stroke-width":1.5,"stroke-dasharray":"5 4"});
+ for(const r of rows)svg("circle",{cx:x(r.q),cy:y(r.gap_mm),r:3.7,fill:colors[r.kind]});
+ mark=svg("line",{y1:9,y2:189,stroke:"#163649","stroke-dasharray":"3 3","stroke-width":1.6});
+ range.max=rows.length-1;range.disabled=rows.length===1;
+ let i=rows.findIndex(r=>r.kind==="overlap");
+ if(i<0)i=rows.findIndex(r=>r.bad);
+ select(Math.max(0,i));
+}
+function choose(i){
+ pairs.value=i;pair=data.pairs[i];rows=pair.samples;
+ document.querySelectorAll("tbody tr").forEach((r,j)=>r.classList.toggle("current",i===j));
+ const list=$("#events");list.replaceChildren();
+ $("#rule").textContent=pair.allow_touch?"Касание разрешено.":"Минимум "+fmt(pair.min_mm)+" мм · касание запрещено";
+ $("section").querySelectorAll(".legend,.slider,#reading,#chart,#caption,#zoom").forEach(e=>e.style.display=pair.error?"none":"");
+ if(pair.error){add(list,"p",pair.error);return}
+ const items=[...pair.violation.map(t=>({...t,type:"gap"})),...pair.contact.map(t=>({...t,type:"contact"}))];
+ items.sort((a,b)=>(a.before-b.before)*Math.sign(m.end-m.start));
+ if(pair.starts_in_contact)add(list,"p",pair.active?"Уже в начале хода есть касание или пересечение.":"Постоянный контакт.");
+ else if(pair.starts_in_violation)add(list,"p","Уже в начале хода зазор мал.");
+ for(const t of items){
+  const enter=t.event==="enter",item=add(list,"div","");
+  add(item,"b",t.type==="gap"?(enter?"Начало нарушения":"Конец нарушения"):(enter?"Вход в контакт":"Выход из контакта"));
+  add(item,"strong",t.estimate==null?"Не уточнено":"≈ "+q(t.estimate));
+  const btn=add(item,"button",q(t.before)+" → "+q(t.after));btn.onclick=()=>{zoom=true;plot();select(rows.findIndex(r=>r.q===t.after))};
+ }
+ if(!items.length)add(list,"p","Переходов между состояниями в замерах нет.");
+ if(pair.unresolved.length)add(list,"p","Остались неразрешённые интервалы · "+pair.unresolved.length,"tag unverified");
+ zoom=items.length>0;plot();
+}
+data.pairs.forEach((p,i)=>{
+ add(pairs,"option",title(p)).value=i;
+ const tr=add($("tbody"),"tr","");
+ const btn=add(add(tr,"td",""),"button",title(p));btn.onclick=()=>{choose(i);$(".grid").scrollIntoView()};
+ for(const t of [p.samples.length,p.allow_touch?"Контакт допустим":fmt(p.min_mm),fmt(p.min_measured_mm),fmt(p.max_measured_mm3)])add(tr,"td",t);
+ tag(add(add(tr,"td",""),"span",""),p.status);
+});
+pairs.onchange=()=>choose(Number(pairs.value));range.oninput=()=>select(Number(range.value));
+$("#next").onclick=()=>select(Number(range.value)+1);$("#prev").onclick=()=>select(Number(range.value)-1);
+$("#zoom").onclick=()=>{zoom=!zoom;plot()};
+chart.onclick=e=>{
+ const u=new DOMPoint(e.clientX,e.clientY).matrixTransform(chart.getScreenCTM().inverse()).x;
+ select(rows.reduce((best,r,i)=>Math.abs(x(r.q)-u)<Math.abs(x(rows[best].q)-u)?i:best,0));
+};
+choose(Math.max(0,data.pairs.findIndex(p=>p.status!=="clear_samples")));
+</script></body></html>
